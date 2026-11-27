@@ -575,6 +575,9 @@ td.lk-lc{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowr
 .sx-seg button{flex:1;border:0;background:transparent;color:var(--dim);font:600 14px/1 inherit;padding:10px 6px;border-radius:9px;cursor:pointer;min-height:38px;transition:background .15s,color .15s}
 .sx-seg button.on{background:var(--seg-on);color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .sx-seg.n4 button{font-size:13px;padding:10px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-seg.n5 button{flex:1 1 auto;padding:10px 2px}
+.sx-sub{margin-top:8px}
+.sx-sub button{font-size:13px;min-height:32px;padding:8px 6px}
 .sx-note{font-size:12px;color:var(--dim);margin:8px 2px 0;line-height:1.45}
 .sx-tools{display:flex;gap:8px;align-items:center;margin-top:10px}
 .sx-find{flex:1;display:flex;align-items:center;gap:8px;background:var(--card2);border-radius:11px;padding:0 12px;min-height:40px;color:var(--mut);min-width:0;cursor:text}
@@ -4763,9 +4766,9 @@ function exportXLSX(){
 }
 
 const SX_TIERS=['t1','t2','t3','t4'], SX_TIER_MIN={t1:10,t2:50,t3:100,t4:300};
-const SX_IDS=['main','s','evolve','zlz'];
-const SX_CART={main:'__cart__',s:'__cart_s__',evolve:'__cart_evolve__',zlz:'__cart_zlz__'};
-const SLX={sup:'main',cur:'aud',q:'',fav:false,open:{},carts:{main:{},s:{},evolve:{},zlz:{}},favs:null,restored:false,
+const SX_IDS=['main','s','evolve','zlz','sup5','sup5au'];
+const SX_CART={main:'__cart__',s:'__cart_s__',evolve:'__cart_evolve__',zlz:'__cart_zlz__',sup5:'__cart_sup5__',sup5au:'__cart_sup5au__'};
+const SLX={sup:'main',cur:'aud',q:'',fav:false,open:{},carts:{main:{},s:{},evolve:{},zlz:{},sup5:{},sup5au:{}},favs:null,restored:false,
   order:false,msg:'',copyText:'',armed:{},built:null,saveT:{},ship:{},shipT:null};
 let SX_CACHE=null;
 
@@ -4836,12 +4839,19 @@ function sxSups(){
       products:z.products.map(e=>{const per=e.per||10,ks=Array.isArray(e.kits)&&e.kits.length?e.kits:[e.kit],v=i=>(ks[i]!=null?ks[i]:ks[ks.length-1])/per;
         return mk({name:e.name,code:e.code,dose:e.dose,t1:v(0),t2:v(1),t3:v(2),t4:v(2)},{box:per>1?per:0,moq:1,main:e.main||"",mdose:e.mdose||""});})};
   }
+  ['sup5','sup5au'].forEach(id=>{
+    const L=sl[id];
+    if(!(L&&Array.isArray(L.products)&&L.products.length))return;
+    sups[id]={id,label:L.label||'Supplier 5',part:L.part||L.label||'',of:L.of&&L.of!==id&&sups[L.of]?L.of:'',date:L.date||'',note:L.note||'',
+      tiers:false,ship:Number(L.shipUsd)||0,products:L.products.map(e=>{const per=e.per||10,v=e.kit/per;
+        return mk({name:e.name,code:e.code||'',dose:e.dose,t1:v,t2:v,t3:v,t4:v},{box:per>1?per:0,moq:1,main:e.main||"",mdose:e.mdose||""});})};
+  });
   const idx={};
   Object.values(sups).forEach(S2=>{
     const m={};
     S2.products.forEach(p=>{
       (m[p.name]=m[p.name]||{name:p.name,vs:[]}).vs.push(p);
-      if(p.main){const k=p.main+"|"+sxDose(p.mdose);(idx[k]=idx[k]||{})[S2.id]=p;}
+      {const k=sxCmpKey(p);(idx[k]=idx[k]||{})[S2.id]=p;}
     });
     S2.groups=Object.values(m);
   });
@@ -4890,9 +4900,10 @@ function sxTotals(sid){
   const ship=Object.keys(c).length?sxShip(sid):0;
   return {sub,ship,total:sub+ship,vials};
 }
+function sxCmpKey(p){return p.main?p.main+"|"+sxDose(p.mdose):p.name+"|"+sxDose(p.dose);}
 function sxCmp(p,sid){
-  if(!p.main||!SX_CACHE)return null;
-  const b=SX_CACHE.idx[p.main+"|"+sxDose(p.mdose)];if(!b)return null;
+  if(!SX_CACHE)return null;
+  const b=SX_CACHE.idx[sxCmpKey(p)];if(!b)return null;
   const sups=SX_CACHE.sups,rows=[];
   [sid].concat(SX_IDS.filter(x=>x!==sid)).forEach(id=>{
     const q=id===sid?p:b[id];if(!q||!sups[id])return;
@@ -5101,17 +5112,23 @@ function sxPaintOrder(){
 function sxPaint(){
   const sups=sxSups(),seg=document.getElementById("sxSeg");if(!sups||!seg)return;
   if(!sups[SLX.sup])SLX.sup='main';
-  const ids=SX_IDS.filter(id=>sups[id]);
-  seg.innerHTML=ids.map(id=>'<button data-act="sup" data-s="'+id+'" class="'+(id===SLX.sup?'on':'')+'">'+esc(sups[id].label)+'</button>').join("");
+  const top=sups[SLX.sup].of||SLX.sup,ids=SX_IDS.filter(id=>sups[id]&&!sups[id].of);
+  seg.innerHTML=ids.map(id=>'<button data-act="sup" data-s="'+id+'" class="'+(id===top?'on':'')+'">'+esc(sups[id].label)+'</button>').join("");
   seg.classList.toggle("n4",ids.length>3);
+  seg.classList.toggle("n5",ids.length>4);
   seg.style.display=ids.length>1?"":"none";
+  const sub=document.getElementById("sxSub"),parts=SX_IDS.filter(id=>sups[id]&&(id===top||sups[id].of===top));
+  if(sub){
+    sub.innerHTML=parts.length>1?parts.map(id=>'<button data-act="sup" data-s="'+id+'" class="'+(id===SLX.sup?'on':'')+'">'+esc(sups[id].part)+'</button>').join(""):"";
+    sub.style.display=parts.length>1?"":"none";
+  }
   const S2=sups[SLX.sup],usd=v=>'$'+v+' USD';
   document.getElementById("sxNote").textContent=S2.id==='main'
     ?'Price a vial drops at 50, 100 and 300 of one product.'+(S2.ship?' Shipping is '+usd(S2.ship)+'.':'')
     :S2.delivered?'Delivered prices, no shipping to add.'
     :S2.byBox?'Price list '+(S2.date||'')+'. Boxes of 10. A box gets cheaper at '+S2.breaks.slice(1).join(' and ')+' boxes of one product.'+
       (S2.ship?' Shipping is '+usd(S2.ship)+'.':' Shipping is not on the list, so add it in the order under Other.')
-    :'Price list '+(S2.date||'')+'. Sold in boxes of 10 at one price.'+(S2.ship?' Shipping is '+usd(S2.ship)+'.':'');
+    :'Price list '+(S2.date||'')+'. Sold in boxes of 10 at one price.'+(S2.note?' '+S2.note:'')+(S2.ship?' Shipping is '+usd(S2.ship)+'.':'');
   document.querySelectorAll("#sxCur button").forEach(b=>b.classList.toggle("on",b.dataset.c===SLX.cur));
   const fb=document.getElementById("sxFav");if(fb){fb.classList.toggle("on",SLX.fav);fb.textContent=SLX.fav?'★':'☆';}
   sxPaintList();sxPaintBar();if(SLX.order)sxPaintOrder();
@@ -5170,6 +5187,7 @@ function rStocklist(){
       '<div class="sx">'+
         '<div class="sx-top">'+
           '<div class="sx-seg" id="sxSeg" role="tablist" aria-label="Supplier"></div>'+
+          '<div class="sx-seg sx-sub" id="sxSub" role="tablist" aria-label="Which list" style="display:none"></div>'+
           '<div class="sx-tools">'+
             '<label class="sx-find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'+
               '<input id="sxQ" type="search" placeholder="Search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>'+
