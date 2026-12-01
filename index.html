@@ -4887,20 +4887,20 @@ function sxShipBox(b){
   if(!ways.length)return null;
   const extras=(Array.isArray(b.extras)?b.extras:[]).filter(x=>x&&x.name&&Number(x.per)>0)
     .map(x=>({name:String(x.name),dose:String(x.dose||''),label:String(x.label||x.name),per:Number(x.per),usd:Number(x.usd)||0}));
-  return {per:Number(b.per),step:Number(b.stepUsd)||0,ways,extras};
+  return {first:Number(b.first)>0?Number(b.first):Number(b.per),per:Number(b.per),step:Number(b.stepUsd)||0,ways,extras};
 }
 function sxBoxShip(S2,via){
   const B=S2.shipBox,c=SLX.carts[S2.id]||{},w=B.ways.find(x=>x.id===via)||B.ways[0];
   const ext=B.extras.map(x=>Object.assign({},x,{boxes:0,cost:0}));
-  let boxes=0,any=false;
+  let boxes=0;
   Object.keys(c).forEach(k=>{
     const p=S2.products.find(x=>x.key===k);if(!p||!(c[k]>0))return;
     const n=Math.ceil(c[k]/(p.box||1)),e=ext.find(x=>x.name===p.name&&sxDose(x.dose)===sxDose(p.dose));
-    any=true;if(e)e.boxes+=n;else boxes+=n;
+    boxes+=n;if(e)e.boxes+=n;
   });
-  const steps=any?Math.max(1,Math.ceil(boxes/B.per)):0,base=steps?w.usd+B.step*(steps-1):0;
+  const more=boxes>B.first?Math.ceil((boxes-B.first)/B.per):0,base=boxes?w.usd+B.step*more:0;
   ext.forEach(e=>{e.cost=e.boxes?e.usd*Math.ceil(e.boxes/e.per):0;});
-  return {way:w,boxes,lo:steps?(steps-1)*B.per+1:0,hi:steps*B.per,base,ext:ext.filter(e=>e.boxes),total:base+ext.reduce((a,e)=>a+e.cost,0)};
+  return {way:w,boxes,lo:more?B.first+(more-1)*B.per+1:1,hi:B.first+more*B.per,base,ext:ext.filter(e=>e.boxes),total:base+ext.reduce((a,e)=>a+e.cost,0)};
 }
 function sxVia(sid,o){const S2=sxSups()[sid];return o&&o.via?o.via:S2&&S2.shipBox?S2.shipBox.ways[0].id:'';}
 function sxShip(sid){
